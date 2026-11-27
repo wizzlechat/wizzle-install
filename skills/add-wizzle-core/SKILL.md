@@ -75,14 +75,14 @@ channel, due tasks) and runs it on resume.
 
 **Migration.** Skip it when this checkout already has a migration that adds
 `paused_at` to `agent_groups`. Otherwise create
-`src/db/migrations/wizzle-agent-group-paused.ts`, with `version` one above the
+`src/db/migrations/wizzle-001-agent-group-paused.ts`, with `version` one above the
 highest built-in migration version:
 
 ```ts
 import type { Migration } from './index.js';
 
 // NULL means running; an ISO timestamp means paused since then, and nothing wakes the group.
-export const migrationWizzleAgentGroupPaused: Migration = {
+export const migrationWizzle001: Migration = {
   version: 26,
   name: 'wizzle-agent-group-paused',
   async up(db) {

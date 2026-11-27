@@ -10,7 +10,7 @@ step is safe to re-run.
    `paused_at` checks in `src/router.ts` and `src/reconcile-session.ts`,
    `setAgentGroupPaused` from `src/db/agent-groups.ts`, and `paused_at` from
    `AgentGroup` in `src/types.ts` and from `src/db/schema.ts`.
-2. **Migration.** Remove `src/db/migrations/wizzle-agent-group-paused.ts` and
+2. **Migration.** Remove `src/db/migrations/wizzle-001-agent-group-paused.ts` and
    its import and entry in `src/db/migrations/index.ts`. The column stays in an
    existing database, because NanoClaw's migrations only go forward; nothing
    reads it once the code above is gone.

@@ -15,7 +15,7 @@ files=(
   src/types.ts
   src/db/schema.ts
   src/db/agent-groups.ts
-  src/db/migrations/026-agent-group-paused.ts
+  src/db/migrations/wizzle-001-agent-group-paused.ts
   src/db/migrations/index.ts
   src/router.ts
   src/reconcile-session.ts
@@ -27,12 +27,9 @@ version="$(git -C "$fork" show "$base:package.json" | node -p 'JSON.parse(requir
 mkdir -p "$here/patches"
 out="$here/patches/$version.patch"
 
-# The fork's numbered migration becomes a named one, so it never collides with one NanoClaw ships later.
+# The migration's applied name gets the wizzle- prefix, so it never collides with one NanoClaw ships later.
 git -C "$fork" diff --no-color --no-ext-diff --src-prefix=a/ --dst-prefix=b/ "$base" main -- "${files[@]}" |
-  sed -e 's#026-agent-group-paused#wizzle-agent-group-paused#g' \
-    -e 's#migration026#migrationWizzleAgentGroupPaused#g' \
-    -e "s#name: 'agent-group-paused'#name: 'wizzle-agent-group-paused'#" \
-    -e 's# (migration 026)##' >"$out"
+  sed -e "s#name: 'agent-group-paused'#name: 'wizzle-agent-group-paused'#" >"$out"
 
 if [ ! -s "$out" ]; then
   rm -f "$out"
