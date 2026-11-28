@@ -1,5 +1,5 @@
 diff --git a/src/channels/adapter.ts b/src/channels/adapter.ts
-index 2b430d5f..b818519c 100644
+index 2b430d5fd..b818519ca 100644
 --- a/src/channels/adapter.ts
 +++ b/src/channels/adapter.ts
 @@ -113,6 +113,7 @@ export interface OutboundMessage {
@@ -11,7 +11,7 @@ index 2b430d5f..b818519c 100644
  
  /** Discovered conversation info (from syncConversations). */
 diff --git a/src/channels/channel-registry.ts b/src/channels/channel-registry.ts
-index 692dde9d..67e0f032 100644
+index 692dde9de..67e0f0321 100644
 --- a/src/channels/channel-registry.ts
 +++ b/src/channels/channel-registry.ts
 @@ -106,12 +106,18 @@ export function createChannelDeliveryAdapter(): ChannelDeliveryAdapter {
@@ -35,7 +35,7 @@ index 692dde9d..67e0f032 100644
      async setTyping(
        channelType: string,
 diff --git a/src/cli/resources/groups.ts b/src/cli/resources/groups.ts
-index 9879168d..8d0dbfe0 100644
+index 9879168d1..8d0dbfe0c 100644
 --- a/src/cli/resources/groups.ts
 +++ b/src/cli/resources/groups.ts
 @@ -8,12 +8,18 @@ import {
@@ -106,7 +106,7 @@ index 9879168d..8d0dbfe0 100644
        access: 'open',
        description: 'Show the container config for a group. Use --id <group-id>.',
 diff --git a/src/db/agent-groups.ts b/src/db/agent-groups.ts
-index 29f73fac..ef7d3af1 100644
+index 29f73fac1..ef7d3af18 100644
 --- a/src/db/agent-groups.ts
 +++ b/src/db/agent-groups.ts
 @@ -39,6 +39,18 @@ export async function updateAgentGroup(
@@ -128,31 +128,15 @@ index 29f73fac..ef7d3af1 100644
  export async function deleteAgentGroup(id: string): Promise<void> {
    await getDb().run('DELETE FROM agent_groups WHERE id = ?', id);
  }
-diff --git a/src/db/migrations/wizzle-agent-group-paused.ts b/src/db/migrations/wizzle-agent-group-paused.ts
-new file mode 100644
-index 00000000..8fac41fe
---- /dev/null
-+++ b/src/db/migrations/wizzle-agent-group-paused.ts
-@@ -0,0 +1,10 @@
-+import type { Migration } from './index.js';
-+
-+// NULL means running; an ISO timestamp means paused since then, and nothing wakes the group.
-+export const migrationWizzleAgentGroupPaused: Migration = {
-+  version: 26,
-+  name: 'wizzle-agent-group-paused',
-+  async up(db) {
-+    await db.exec(`ALTER TABLE agent_groups ADD COLUMN paused_at TEXT;`);
-+  },
-+};
 diff --git a/src/db/migrations/index.ts b/src/db/migrations/index.ts
-index 0e41129a..723e4af9 100644
+index 0e41129a9..93479abc1 100644
 --- a/src/db/migrations/index.ts
 +++ b/src/db/migrations/index.ts
 @@ -26,6 +26,7 @@ import { migration022 } from './022-messaging-group-detached.js';
  import { migration023 } from './023-approvals-instance.js';
  import { migration024 } from './024-host-coordination.js';
  import { migration025 } from './025-container-config-speed.js';
-+import { migrationWizzleAgentGroupPaused } from './wizzle-agent-group-paused.js';
++import { migrationWizzle001 } from './wizzle-001-agent-group-paused.js';
  
  interface MigrationBase {
    version: number;
@@ -160,12 +144,28 @@ index 0e41129a..723e4af9 100644
    migration023,
    migration024,
    migration025,
-+  migrationWizzleAgentGroupPaused,
++  migrationWizzle001,
  ];
  
  /**
+diff --git a/src/db/migrations/wizzle-001-agent-group-paused.ts b/src/db/migrations/wizzle-001-agent-group-paused.ts
+new file mode 100644
+index 000000000..3a938f18b
+--- /dev/null
++++ b/src/db/migrations/wizzle-001-agent-group-paused.ts
+@@ -0,0 +1,10 @@
++import type { Migration } from './index.js';
++
++// NULL means running; an ISO timestamp means paused since then, and nothing wakes the group.
++export const migrationWizzle001: Migration = {
++  version: 26,
++  name: 'wizzle-agent-group-paused',
++  async up(db) {
++    await db.exec(`ALTER TABLE agent_groups ADD COLUMN paused_at TEXT;`);
++  },
++};
 diff --git a/src/db/schema.ts b/src/db/schema.ts
-index 72fa6b3e..0b176c76 100644
+index 72fa6b3e9..0b176c769 100644
 --- a/src/db/schema.ts
 +++ b/src/db/schema.ts
 @@ -13,7 +13,8 @@ CREATE TABLE agent_groups (
@@ -179,7 +179,7 @@ index 72fa6b3e..0b176c76 100644
  
  -- Platform groups/channels. unknown_sender_policy governs what happens
 diff --git a/src/delivery.ts b/src/delivery.ts
-index 9a41daba..e486df13 100644
+index 9a41daba2..e486df13c 100644
 --- a/src/delivery.ts
 +++ b/src/delivery.ts
 @@ -118,6 +118,8 @@ export interface ChannelDeliveryAdapter {
@@ -200,7 +200,7 @@ index 9a41daba..e486df13 100644
    log.info('Message delivered', {
      id: msg.id,
 diff --git a/src/mailbox/sqlite/index.ts b/src/mailbox/sqlite/index.ts
-index 5810720a..443aff2b 100644
+index 5810720aa..443aff2b1 100644
 --- a/src/mailbox/sqlite/index.ts
 +++ b/src/mailbox/sqlite/index.ts
 @@ -275,7 +275,7 @@ export function wrapSqliteInbound(db: Database.Database, nextSequence = () => ne
@@ -222,7 +222,7 @@ index 5810720a..443aff2b 100644
        ).map((row) => ({ ...row, timestamp: sqliteTimestamp(row.timestamp) })),
      getTopLevelOutbound: (limit) =>
 diff --git a/src/mailbox/types.ts b/src/mailbox/types.ts
-index dbb546ba..42d1dae2 100644
+index dbb546ba5..42d1dae26 100644
 --- a/src/mailbox/types.ts
 +++ b/src/mailbox/types.ts
 @@ -79,6 +79,7 @@ export interface RecurringMessage {
@@ -234,7 +234,7 @@ index dbb546ba..42d1dae2 100644
    kind: string;
    content: string;
 diff --git a/src/modules/cross-session-context/backfill.test.ts b/src/modules/cross-session-context/backfill.test.ts
-index 25b58f1a..5d042b07 100644
+index 25b58f1a5..5d042b079 100644
 --- a/src/modules/cross-session-context/backfill.test.ts
 +++ b/src/modules/cross-session-context/backfill.test.ts
 @@ -13,6 +13,7 @@
@@ -264,7 +264,7 @@ index 25b58f1a..5d042b07 100644
        root: { timestamp: iso(NOW - 50 * 60_000), content: chat('already known opener') },
        outbound: [
 diff --git a/src/reconcile-session.ts b/src/reconcile-session.ts
-index 41b6d2ff..45076347 100644
+index 41b6d2ffc..450763475 100644
 --- a/src/reconcile-session.ts
 +++ b/src/reconcile-session.ts
 @@ -158,7 +158,8 @@ async function reconcileActiveSession(session: Session): Promise<void> {
@@ -278,7 +278,7 @@ index 41b6d2ff..45076347 100644
          await maintainSessionMailbox(mailbox, session, agentGroup.id);
        }
 diff --git a/src/router.ts b/src/router.ts
-index 35fc116d..8a4f70cd 100644
+index 35fc116d2..8a4f70cde 100644
 --- a/src/router.ts
 +++ b/src/router.ts
 @@ -371,6 +371,7 @@ export async function routeInbound(event: InboundEvent): Promise<void> {
@@ -319,14 +319,14 @@ index 35fc116d..8a4f70cd 100644
      // messages sit silently until a real trigger fires.
      // Typing fires via the adapter instance that owns this chat's row.
 diff --git a/src/types.ts b/src/types.ts
-index ade18b18..89444700 100644
+index ade18b181..fd3f91850 100644
 --- a/src/types.ts
 +++ b/src/types.ts
 @@ -7,6 +7,8 @@ export interface AgentGroup {
    /** @deprecated Use container_configs.provider instead. */
    agent_provider: string | null;
    created_at: string;
-+  /** ISO time the group was paused, NULL while running. */
++  /** ISO time the group was paused, NULL while running (migration wizzle-001). */
 +  paused_at?: string | null;
  }
  
