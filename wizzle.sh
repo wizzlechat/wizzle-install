@@ -16,6 +16,17 @@ CORE_PATCH='.claude/skills/add-wizzle-core/core.patch'
 PAIRING='data/wizzle/pairing.json'
 SAVED_CHANNELS='data/wizzle/removed-channels.json'
 RESULT='data/wizzle/update-result.json'
+# One line from each core change, as file|text; every version of the core patch writes them the same way.
+CORE_MARKERS=(
+  'src/channels/adapter.ts|id?: string; // messages_out row id, when the host passes one'
+  'src/delivery.ts|/** The messages_out row id, for adapters that key messages by it. */'
+  'src/mailbox/sqlite/index.ts|SELECT id, timestamp, kind, content FROM messages_in'
+  'src/db/agent-groups.ts|export async function setAgentGroupPaused('
+  'src/router.ts|if (wake && !agentGroup.paused_at)'
+  'src/reconcile-session.ts|!agentGroup.paused_at;'
+  "src/cli/resources/groups.ts|killContainer(session.id, 'paused via ncl');"
+)
+PAUSE_MIGRATION="name: 'wizzle-agent-group-paused'"
 OC_PLUGIN='wizzle'
 
 mode=install
@@ -326,9 +337,20 @@ select_patch() {
   die "Wizzle $bundle_version supports NanoClaw ${supported:-(none)}; this checkout runs $current. Nothing was changed."
 }
 
-# Decides before anything changes: apply the patch, keep it, or swap an older installed one.
+# Prints each core change whose marker line is missing from $root, one per line.
+missing_core_markers() {
+  local entry file
+  for entry in "${CORE_MARKERS[@]}"; do
+    file="${entry%%|*}"
+    grep -qF -- "${entry#*|}" "$root/$file" 2>/dev/null || printf '%s: %s\n' "$file" "${entry#*|}"
+  done
+  grep -rqF -- "$PAUSE_MIGRATION" "$root/src/db/migrations" 2>/dev/null ||
+    printf '%s\n' "src/db/migrations: a migration with $PAUSE_MIGRATION"
+}
+
+# Decides before anything changes: apply the patch, keep it, swap an older installed one, or keep changes a NanoClaw update merged.
 plan_core() {
-  local installed="$root/$CORE_PATCH"
+  local installed="$root/$CORE_PATCH" missing count
   if git -C "$root" apply --check "$patch" 2>/dev/null; then
     core_step=apply
   elif git -C "$root" apply -R --check "$patch" 2>/dev/null; then
@@ -336,8 +358,18 @@ plan_core() {
   elif [ -f "$installed" ] && git -C "$root" apply -R --check "$installed" 2>/dev/null; then
     core_step=swap
   else
-    git -C "$root" apply --check "$patch" 2>&1 | sed 's/^/  /' >&2 || true
-    fail "The Wizzle core changes do not apply to this checkout; the files above differ from NanoClaw $(json_field "$root/package.json" version). Nothing was changed."
+    missing="$(missing_core_markers)"
+    count="$(printf '%s' "$missing" | grep -c '' || true)"
+    # A NanoClaw update merges the changes into its own code, so no patch matches them; check_build still tests them.
+    if [ "$count" = 0 ]; then
+      core_step=present
+    elif [ "$count" -le "${#CORE_MARKERS[@]}" ]; then
+      printf '%s\n' "$missing" | sed 's/^/  /' >&2
+      fail "Only some of the Wizzle core changes are in this checkout; the ones above are missing. Nothing was changed."
+    else
+      git -C "$root" apply --check "$patch" 2>&1 | sed 's/^/  /' >&2 || true
+      fail "The Wizzle core changes do not apply to this checkout; the files above differ from NanoClaw $(json_field "$root/package.json" version). Nothing was changed."
+    fi
   fi
 }
 
@@ -645,7 +677,8 @@ uninstall() {
   if ! git -C "$root" apply -R --check "$installed" 2>/dev/null; then
     fail "The Wizzle core changes in $root changed after they were installed, most likely in a NanoClaw update, so they cannot be reversed automatically. .claude/skills/add-wizzle-core/REMOVE.md lists them. Nothing was changed."
   fi
-  confirm "Remove Wizzle from $root?" n || exit 0
+  # Under --yes, --uninstall is the answer; the question's default would keep Wizzle.
+  [ "$yes" = 1 ] || confirm "Remove Wizzle from $root?" n || exit 0
   if [ -f "$root/$SAVED_CHANNELS" ] && confirm 'Put back the channels Wizzle took off your agents?' y; then
     say 'Putting back:'
     channels restore || fail 'Could not put every channel back; the rest are listed in data/wizzle/removed-channels.json. Nothing else was changed.'
