@@ -40,8 +40,8 @@ build_nanoclaw() {
   printf '%s\n' "$version" >"$stage/$name/VERSION"
   find "$stage" -name .DS_Store -delete
 
-  # COPYFILE_DISABLE keeps macOS tar from adding ._ metadata files.
-  COPYFILE_DISABLE=1 tar -C "$stage" -czf "$dist/$name.tar.gz" "$name"
+  # COPYFILE_DISABLE keeps macOS tar from adding ._ metadata files, --no-xattrs from adding extended attributes.
+  COPYFILE_DISABLE=1 tar --no-xattrs -C "$stage" -czf "$dist/$name.tar.gz" "$name"
   (cd "$dist" && shasum -a 256 "$name.tar.gz" >"$name.tar.gz.sha256")
   printf '%s\n' "$version" >"$dist/latest"
   echo "Built $dist/$name.tar.gz"
