@@ -10,7 +10,7 @@ The Wizzle adapter (`/add-wizzle`) needs three changes in NanoClaw's core.
 checkout's NanoClaw version, and removes them with the same patch. This file
 describes the same changes for a checkout the patch does not fit, applied by
 hand. Each is given by what it does and where, with reference code from the
-NanoClaw version Wizzle is built on (`2026.10.1-rc.2`): apply every change by
+NanoClaw version Wizzle is built on (`2026.11.0`): apply every change by
 its intent and keep the surrounding code as it is.
 
 Check for each change first and skip it when it is already there (a re-run, or
@@ -31,10 +31,20 @@ export interface MailboxHistoryMessage {
 }
 ```
 
-In `src/mailbox/sqlite/index.ts` both history reads select it:
+In `src/mailbox/sqlite/index.ts` both history reads return it:
 
-- `getInboundHistory`: `SELECT id, timestamp, kind, content FROM messages_in ORDER BY seq DESC LIMIT ?`
-- `getOutboundHistory`: `SELECT id, timestamp, kind, content FROM messages_out ORDER BY seq DESC LIMIT ?`
+- `getInboundHistory` selects it: `SELECT id, timestamp, kind, content FROM messages_in ORDER BY seq DESC LIMIT ?`
+- `getOutboundHistory` already selects `id` to build `platformMessageId`; it keeps
+  `id` in each row instead of taking it out:
+
+```ts
+          .all(limit) as MailboxHistoryMessage[]
+      ).map((row) => ({
+        ...row,
+        timestamp: sqliteTimestamp(row.timestamp),
+        platformMessageId: platformMessageId(row.id),
+      })),
+```
 
 Any other mailbox backend in this checkout that implements these two reads
 returns the id as well.
@@ -48,7 +58,7 @@ returns the id as well.
 ```
 
 `ChannelDeliveryAdapter.deliver` in `src/delivery.ts` takes one more optional
-parameter after `instance`, and `deliverMessage` passes `msg.id` as that last
+parameter after `deliveryId`, and `deliverMessage` passes `msg.id` as that last
 argument:
 
 ```ts
@@ -64,6 +74,7 @@ takes the same trailing `messageId?: string` and hands it on only when defined:
         kind,
         content: JSON.parse(content),
         files,
+        deliveryId,
         ...(messageId !== undefined && { id: messageId }),
       });
 ```
@@ -83,7 +94,7 @@ import type { Migration } from './index.js';
 
 // NULL means running; an ISO timestamp means paused since then, and nothing wakes the group.
 export const migrationWizzle001: Migration = {
-  version: 26,
+  version: 27,
   name: 'wizzle-agent-group-paused',
   async up(db) {
     await db.exec(`ALTER TABLE agent_groups ADD COLUMN paused_at TEXT;`);
