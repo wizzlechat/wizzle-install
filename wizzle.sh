@@ -365,10 +365,10 @@ plan_core() {
       core_step=present
     elif [ "$count" -le "${#CORE_MARKERS[@]}" ]; then
       printf '%s\n' "$missing" | sed 's/^/  /' >&2
-      fail "Only some of the Wizzle core changes are in this checkout; the ones above are missing. Nothing was changed."
+      fail "NanoClaw is missing some of Wizzle's changes. Nothing was changed."
     else
       git -C "$root" apply --check "$patch" 2>&1 | sed 's/^/  /' >&2 || true
-      fail "The Wizzle core changes do not apply to this checkout; the files above differ from NanoClaw $(json_field "$root/package.json" version). Nothing was changed."
+      fail "NanoClaw's code doesn't match what Wizzle expects. Nothing was changed."
     fi
   fi
 }
